@@ -360,8 +360,26 @@ npc.setFlag(SpriteFlag.Invisible, true)
 
 function baslat() {
     oyun = true
+    let katilanlar: number[] = []
+    for (let i = 0; i < 4; i++) {
+        canli[i] = hazir[i]
+        if (hazir[i]) katilanlar.push(i)
+    }
+    if (!hazir[ebe]) {
+        ebe = katilanlar[randint(0, katilanlar.length - 1)]
+        roller[ebe] = Rol.Ebe
+        beden[ebe].setImage(rolResmi(Rol.Ebe))
+    }
+    zeka = -1
     for (let i = 0; i < 4; i++) {
         let s = beden[i]
+        if (!canli[i]) {
+            can[i].destroy()
+            sus[i].destroy()
+            s.destroy()
+            continue
+        }
+        if (roller[i] == Rol.Zeka) zeka = i
         s.x = 14 + i * 44
         s.bottom = zemin - (i + 1) * 10
         s.ay = roller[i] == Rol.Yakisikli ? 600 : 300
@@ -385,6 +403,11 @@ function sec(i: number, degisim: number) {
 }
 mp.onButtonEvent(mp.MultiplayerButton.Left, ControllerButtonEvent.Pressed, function (p) { sec(oyuncuNo(p), -1) })
 mp.onButtonEvent(mp.MultiplayerButton.Right, ControllerButtonEvent.Pressed, function (p) { sec(oyuncuNo(p), 1) })
+mp.onButtonEvent(mp.MultiplayerButton.Up, ControllerButtonEvent.Pressed, function (p) {
+    if (oyun || oyuncuNo(p) != 0) return
+    hazir[0] = true
+    baslat()
+})
 mp.onButtonEvent(mp.MultiplayerButton.B, ControllerButtonEvent.Pressed, function (p) {
     let i = oyuncuNo(p)
     if (oyun || hazir[i]) return
@@ -396,11 +419,15 @@ mp.onButtonEvent(mp.MultiplayerButton.A, ControllerButtonEvent.Pressed, function
     if (!oyun) {
         hazir[i] = !hazir[i]
         if (hazir[0] && hazir[1] && hazir[2] && hazir[3]) baslat()
-    } else if (!bitti && canli[i] && yerde[i]) {
-        yerde[i] = false
-        beden[i].vy = roller[i] == Rol.Yakisikli ? -360 : -180
+    } else if (!bitti && canli[i] && hazir[i] && yerde[i]) {
+        zipla(i)
     }
 })
+
+function zipla(i: number) {
+    yerde[i] = false
+    beden[i].vy = roller[i] == Rol.Yakisikli ? -360 : -180
+}
 
 function hasar(i: number, miktar: number) {
     if (bitti || !canli[i]) return
@@ -499,7 +526,7 @@ game.onUpdate(function () {
             top = null
         }
     }
-    if (!bitti && canli[zeka] && !top && simdi >= siradakiAtis) elektrikAt(simdi)
+    if (!bitti && zeka >= 0 && canli[zeka] && !top && simdi >= siradakiAtis) elektrikAt(simdi)
 })
 
 function okCiz(ekran: Image, x: number, y: number) {
@@ -530,8 +557,9 @@ scene.createRenderable(110, function (ekran: Image) {
             if (hazir[i]) ekran.print("Hazir", 5 + i * 40, 76, 7)
         }
         ekran.fillRect(0, 90, 160, 30, 15)
-        ekran.printCenter("Sol/sag: kostum", 91, 1)
-        ekran.printCenter("B: renk   A: hazir", 104, 5)
+        ekran.printCenter("Sol/sag: kostum   B: renk", 91, 1)
+        ekran.printCenter("A: hazir", 101, 5)
+        ekran.printCenter("P1 yukari: hemen baslat", 111, 1)
         return
     }
     if (bitti) return
