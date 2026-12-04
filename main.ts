@@ -156,7 +156,13 @@ scene.setBackgroundImage(img`
 enum Rol { Ebe, Zeka, Yakisikli, Kor }
 const roller = [Rol.Ebe, Rol.Zeka, Rol.Yakisikli, Rol.Kor]
 const adlar = ["EBE", "Süper Zeka", "Yakışıklı", "Kör EBE"]
-const kiyafetler = ["Sade", "Bıyık", "Silindir", "Fes", "Atkılı bere", "Meyveli taç", "Kulaklık", "Dikenli saç", "Sakal"]
+enum Kiyafet { Sade, Biyik, Ingiliz, Fes, Bere, Tac, Kulaklik, Sac, Haci, Fatih, Alman, Kel }
+const kiyafetler = ["Sade", "Bıyık", "İngiliz", "Fes", "Atkılı bere", "Meyveli taç", "Kulaklık", "Saç", "Hacı", "Fatih", "Alman kaskı", "Kel"]
+const saglik = [10000, 10000, 10000, 10000] // 1 can = 100 birim
+const fesKullanildi = [false, false, false, false]
+const fesTemasi = [false, false, false, false]
+const hayaletHedefi = [-1, -1, -1, -1]
+let sonTur = false
 const renkler = [2, 8, 7, 4, 10, 12]
 const secim = [0, 0, 0, 0]
 const renk = [0, 0, 0, 0]
@@ -221,12 +227,12 @@ const ebeResmi = kirp(img`
     ................
 `)
 
-function rolResmi(rol: Rol): Image {
+function rolResmi(rol: Rol, adim: number = 0, diz: number = 0, cokme: number = 0): Image {
     let baz = rol == Rol.Ebe ? ebeResmi : normalResim
     let w = baz.width, h = baz.height, orta = Math.idiv(w, 2)
     let ek = rol == Rol.Yakisikli ? Math.max(5, Math.idiv(h, 2)) : 0
     let resim = image.create(w, h + ek)
-    resim.drawTransparentImage(baz, 0, 0)
+    resim.drawTransparentImage(baz, 0, cokme)
     if (rol == Rol.Zeka) {
         let beyin = img`
             ..fffff..
@@ -240,10 +246,24 @@ function rolResmi(rol: Rol): Image {
         let sol = Math.max(1, Math.idiv(w, 3))
         for (let yon = -1; yon <= 1; yon += 2) {
             let x = yon == -1 ? sol : w - 1 - sol
-            let ayak = x + yon
-            resim.drawLine(x, h - 2, ayak, h + ek - 2, 15)
-            resim.drawLine(x + 1, h - 2, ayak + 1, h + ek - 2, 5)
-            resim.drawLine(ayak - 1, h + ek - 1, ayak + 2, h + ek - 1, 15)
+            if (diz > 0) {
+                let kalca = h - 2 + cokme
+                let ayakY = h + ek - 1 - diz
+                let dizX = x + yon * Math.min(3, diz + 1)
+                let dizY = Math.idiv(kalca + ayakY, 2)
+                resim.drawLine(x, kalca, dizX, dizY, 15)
+                resim.drawLine(dizX, dizY, x, ayakY - 1, 15)
+                resim.drawLine(x + 1, kalca, dizX + 1, dizY, 5)
+                resim.drawLine(dizX + 1, dizY, x + 1, ayakY - 1, 5)
+                resim.drawLine(x - 1, ayakY, x + 2, ayakY, 15)
+                continue
+            }
+            let ayak = x + yon + yon * adim * 2
+            let taban = h + ek - 1
+            if (adim == yon) taban -= 2
+            resim.drawLine(x, h - 2, ayak, taban - 1, 15)
+            resim.drawLine(x + 1, h - 2, ayak + 1, taban - 1, 5)
+            resim.drawLine(ayak - 1, taban, ayak + 2, taban, 15)
         }
     } else if (rol == Rol.Kor) {
         let y = Math.idiv(h * 2, 5)
@@ -252,6 +272,15 @@ function rolResmi(rol: Rol): Image {
     }
     return resim
 }
+
+const durus = rolResmi(Rol.Yakisikli)
+const adimlar = [rolResmi(Rol.Yakisikli, 1), durus, rolResmi(Rol.Yakisikli, -1), durus]
+const hafifBukuk = rolResmi(Rol.Yakisikli, 0, 2)
+const dizlerToplu = rolResmi(Rol.Yakisikli, 0, 4)
+const ziplamaKareleri = [hafifBukuk, dizlerToplu, dizlerToplu, hafifBukuk]
+const sekmeKareleri = [rolResmi(Rol.Yakisikli, 0, 1, 3), durus, dizlerToplu, hafifBukuk]
+enum HareketPozu { Durus, Yurume, Ziplama, Sekme }
+let hareketPozu = HareketPozu.Durus
 
 // 2 aksesuarın değiştirilebilir rengidir. Sarı gövde ayrı kalır.
 const aksesuar = [
@@ -309,6 +338,25 @@ const aksesuar = [
         .ff222ff.
         ..fffff..
         ...fff...
+    `,
+    img`
+        ....2....
+        ...221...
+        ..11111..
+        .1112111.
+        f1111111f
+        .fffffff.
+    `,
+    img`
+        ....f....
+        ...ddd...
+        ..dd2dd..
+        .ddd2ddd.
+        fffffffff
+    `,
+    img`
+        .11.
+        11..
     `
 ]
 
@@ -317,6 +365,7 @@ function aksesuarY(i: number): number {
     let h = roller[i] == Rol.Ebe ? ebeResmi.height : normalResim.height
     if (tip == 1 || tip == 8) return beden[i].top + Math.idiv(h * 2, 3)
     if (tip == 6) return beden[i].top
+    if (tip == Kiyafet.Kel) return beden[i].top + 1
     return beden[i].top - sus[i].height + 2
 }
 function susuTasi(i: number) {
@@ -396,6 +445,10 @@ function oyuncuNo(p: mp.Player): number {
     return beden.indexOf(mp.getPlayerSprite(p))
 }
 function sec(i: number, degisim: number) {
+    if (oyun && hayaletHedefi[i] >= 0) {
+        hayaletSec(i, degisim)
+        return
+    }
     if (oyun || hazir[i]) return
     secim[i] = (secim[i] + kiyafetler.length + degisim) % kiyafetler.length
     giydir(i)
@@ -419,7 +472,16 @@ mp.onButtonEvent(mp.MultiplayerButton.A, ControllerButtonEvent.Pressed, function
     if (!oyun) {
         hazir[i] = !hazir[i]
         if (hazir[0] && hazir[1] && hazir[2] && hazir[3]) baslat()
-    } else if (!bitti && canli[i] && hazir[i] && yerde[i]) {
+    } else if (!bitti && hayaletHedefi[i] >= 0) {
+        let hedef = hayaletHedefi[i]
+        if (!canli[hedef]) return
+        saglik[hedef] = 10000
+        can[hedef].value = 100
+        hayaletHedefi[i] = -1
+        beden[i].destroy()
+        beden[hedef].sayText("Can doldu!", 800)
+        turuKontrolEt()
+    } else if (!bitti && !sonTur && canli[i] && hazir[i] && yerde[i]) {
         zipla(i)
     }
 })
@@ -427,23 +489,87 @@ mp.onButtonEvent(mp.MultiplayerButton.A, ControllerButtonEvent.Pressed, function
 function zipla(i: number) {
     yerde[i] = false
     beden[i].vy = roller[i] == Rol.Yakisikli ? -360 : -180
+    if (roller[i] == Rol.Yakisikli) {
+        hareketPozu = HareketPozu.Ziplama
+        animation.runImageAnimation(beden[i], ziplamaKareleri, 110, false)
+    }
 }
 
-function hasar(i: number, miktar: number) {
+function hayaletSec(i: number, yon: number) {
+    let hedef = hayaletHedefi[i]
+    for (let n = 0; n < 4; n++) {
+        hedef = (hedef + yon + 4) % 4
+        if (canli[hedef]) {
+            hayaletHedefi[i] = hedef
+            beden[i].sayText("P" + (hedef + 1) + " | A: iyilestir")
+            return
+        }
+    }
+    hayaletHedefi[i] = -1
+    beden[i].destroy()
+}
+function turuKontrolEt() {
+    let kalan = 0
+    for (let j = 0; j < 4; j++) if (canli[j] && j != ebe) kalan++
+    if (canli[ebe] && kalan > 0) return
+    sonTur = true
+    for (let j = 0; j < 4; j++) {
+        if (canli[j]) {
+            beden[j].ay = 0
+            beden[j].setVelocity(0, 0)
+        }
+    }
+    for (let j = 0; j < 4; j++) {
+        if (hayaletHedefi[j] >= 0) return
+    }
+    bitti = true
+    game.splash(canli[ebe] ? "EBE kazandı!" : "Masumlar kazandı!")
+    game.reset()
+}
+enum Darbe { Temas, Ustten, Top, Yansima }
+function hasar(i: number, miktar: number, tur: Darbe, saldiran: number, turuBeklet: boolean) {
     if (bitti || !canli[i]) return
-    can[i].value = Math.max(0, can[i].value - miktar)
-    if (can[i].value > 0) return
+    let kiyafet = secim[i]
+    if (kiyafet == Kiyafet.Biyik && randint(1, 100) <= 5) return
+    if (tur == Darbe.Temas && fesTemasi[i]) return
+    let birim = Math.round(miktar * 100)
+    if (kiyafet == Kiyafet.Ingiliz && tur == Darbe.Ustten) birim = Math.round(birim / 2)
+    if (kiyafet == Kiyafet.Alman) birim = Math.round(birim * 0.90)
+    saglik[i] = fesKullanildi[i] ? 0 : Math.max(0, saglik[i] - birim)
+    if (kiyafet == Kiyafet.Fes && saglik[i] == 0 && !fesKullanildi[i]) {
+        fesKullanildi[i] = true
+        fesTemasi[i] = tur == Darbe.Temas
+        saglik[i] = 100
+        beden[i].sayText("Kalkan!", 1000)
+    }
+    can[i].value = Math.ceil(saglik[i] / 100)
+    if (kiyafet == Kiyafet.Alman && tur == Darbe.Ustten && saldiran >= 0) {
+        hasar(saldiran, miktar * 0.16, Darbe.Yansima, -1, true)
+        if (saglik[i] > 0 && !canli[saldiran]) turuKontrolEt()
+    }
+    if (saglik[i] > 0 || bitti) return
     canli[i] = false
     can[i].destroy()
     sus[i].destroy()
-    beden[i].destroy()
-    let kalan = 0
-    for (let j = 0; j < 4; j++) if (canli[j] && j != ebe) kalan++
-    if (i == ebe || kalan == 0) {
-        bitti = true
-        game.splash(i == ebe ? "Masumlar kazandı!" : "EBE kazandı!")
-        game.reset()
+    if (kiyafet == Kiyafet.Haci) {
+        animation.stopAnimation(animation.AnimationTypes.ImageAnimation, beden[i])
+        beden[i].ay = 0
+        beden[i].setVelocity(0, 0)
+        beden[i].setFlag(SpriteFlag.Ghost, true)
+        beden[i].setImage(img`
+            ..1111..
+            .199991.
+            19f99f91
+            19999991
+            .199991.
+            .11..11.
+        `)
+        hayaletHedefi[i] = i
+    } else {
+        beden[i].destroy()
     }
+    for (let j = 0; j < 4; j++) if (hayaletHedefi[j] == i) hayaletSec(j, 1)
+    if (!turuBeklet) turuKontrolEt()
 }
 function elektrikAt(simdi: number) {
     let atan = beden[zeka], hedef = beden[ebe]
@@ -469,6 +595,13 @@ game.onUpdateInterval(500, function () {
 game.onUpdate(function () {
     if (!oyun || bitti) return
     let simdi = game.runtime()
+    for (let i = 0; i < 4; i++) {
+        let hedef = hayaletHedefi[i]
+        if (hedef < 0) continue
+        beden[i].x = beden[hedef].x
+        beden[i].bottom = Math.max(18, beden[hedef].top - 6)
+    }
+    if (sonTur) return
     let e = beden[ebe]
     for (let i = 0; i < 4; i++) {
         if (!canli[i]) continue
@@ -478,11 +611,25 @@ game.onUpdate(function () {
         if (mp.isButtonPressed(p, mp.MultiplayerButton.Left)) yon--
         if (mp.isButtonPressed(p, mp.MultiplayerButton.Right)) yon++
         s.vx = yon * (roller[i] == Rol.Yakisikli ? 200 : 100)
+        if (secim[i] == Kiyafet.Fatih) s.vx = s.vx * 1.25
         if (s.left < 0) s.left = 0
         if (s.right > 160) s.right = 160
         if (roller[i] != Rol.Yakisikli && s.top < 0) { s.top = 0; s.vy = Math.max(0, s.vy) }
         yerde[i] = s.bottom >= zemin && s.vy >= 0
         if (yerde[i]) { s.bottom = zemin; s.vy = 0 }
+        if (roller[i] == Rol.Yakisikli && yerde[i]) {
+            let adimAtsin = (yon < 0 && s.left > 0) || (yon > 0 && s.right < 160)
+            let yeniPoz = adimAtsin ? HareketPozu.Yurume : HareketPozu.Durus
+            if (yeniPoz != hareketPozu) {
+                hareketPozu = yeniPoz
+                if (adimAtsin) {
+                    animation.runImageAnimation(s, adimlar, 90, true)
+                } else {
+                    animation.stopAnimation(animation.AnimationTypes.ImageAnimation, s)
+                    s.setImage(durus)
+                }
+            }
+        }
         susuTasi(i)
     }
     hareket = e.x != ebeX || e.y != ebeY
@@ -502,25 +649,36 @@ game.onUpdate(function () {
     for (let i = 0; i < 4; i++) {
         if (!canli[i] || i == ebe) continue
         let s = beden[i]
+        if (fesTemasi[i] && !s.overlapsWith(e)) fesTemasi[i] = false
         let oncekiTepe = eskiAlt[ebe] - e.height
         if (roller[i] == Rol.Yakisikli && s.vy > 0 && eskiAlt[i] <= oncekiTepe + 1 &&
             s.bottom >= e.top && s.right > e.left && s.left < e.right) {
             s.bottom = e.top
             s.vy = -120
+            hareketPozu = HareketPozu.Sekme
+            animation.runImageAnimation(s, sekmeKareleri, 60, false)
             yerde[i] = false
-            hasar(ebe, ezmeHasari)
+            hasar(ebe, ezmeHasari, Darbe.Ustten, i, false)
         } else if (s.overlapsWith(e)) {
-            hasar(i, simdi < korunSonu ? 2 : 1)
+            hasar(i, simdi < korunSonu ? 2 : 1, Darbe.Temas, ebe, false)
         }
-        if (bitti) return
+        if (bitti || sonTur) return
     }
     for (let i = 0; i < 4; i++) if (canli[i]) eskiAlt[i] = beden[i].bottom
     if (top) {
         if (top.overlapsWith(e)) {
+            let sekti = secim[ebe] == Kiyafet.Kel && top.y <= e.top + e.height / 3
+            if (sekti) {
+                let iz = sprites.create(top.image, SpriteKind.Projectile)
+                iz.setPosition(top.x, top.y)
+                iz.setVelocity(-top.vx, -Math.max(40, Math.abs(top.vy)))
+                iz.lifespan = 220
+            }
             top.destroy()
             top = null
-            siradakiAtis = simdi
-            hasar(ebe, topHasari)
+            siradakiAtis = simdi + 5000
+            if (sekti) hasar(zeka, topHasari * 0.20, Darbe.Yansima, ebe, false)
+            else hasar(ebe, topHasari, Darbe.Top, zeka, false)
         } else if (top.right < 0 || top.left > 160 || top.bottom < 0 || top.top > 120 || simdi >= siradakiAtis) {
             top.destroy()
             top = null
@@ -529,26 +687,19 @@ game.onUpdate(function () {
     if (!bitti && zeka >= 0 && canli[zeka] && !top && simdi >= siradakiAtis) elektrikAt(simdi)
 })
 
-function okCiz(ekran: Image, x: number, y: number) {
-    let enYakin = -1, enKisa = 100000
-    let e = beden[ebe]
-    for (let i = 0; i < 4; i++) {
-        if (!canli[i] || i == ebe) continue
-        let dx = beden[i].x - e.x, dy = beden[i].y - e.y
-        let kare = dx * dx + dy * dy
-        if (kare < enKisa) { enKisa = kare; enYakin = i }
-    }
-    if (enYakin < 0) return
-    if (enKisa == 0) { ekran.fillRect(x - 1, y - 1, 3, 3, 2); return }
-    let uzunluk = Math.sqrt(enKisa)
-    let ux = (beden[enYakin].x - e.x) / uzunluk, uy = (beden[enYakin].y - e.y) / uzunluk
+function kirmiziEbeOkunuCiz(ekran: Image, kaynak: Sprite, hedef: Sprite) {
+    let x = Math.max(11, Math.min(148, kaynak.x)), y = Math.max(24, Math.min(108, kaynak.y))
+    let dx = hedef.x - kaynak.x, dy = hedef.y - kaynak.y
+    let uzunluk = Math.sqrt(dx * dx + dy * dy)
+    if (uzunluk == 0) { ekran.fillRect(x - 1, y - 1, 3, 3, 2); return }
+    let ux = dx / uzunluk, uy = dy / uzunluk
     let tx = Math.round(x + ux * 10), ty = Math.round(y + uy * 10)
     ekran.drawLine(x, y, tx, ty, 2)
     for (let k = -1; k <= 1; k += 2) {
         ekran.drawLine(tx, ty, Math.round(tx - 4 * ux + k * 3 * uy), Math.round(ty - 4 * uy - k * 3 * ux), 2)
     }
 }
-scene.createRenderable(110, function (ekran: Image) {
+scene.createRenderable(10000, function (ekran: Image) {
     if (!oyun) {
         ekran.fillRect(0, 0, 160, 14, 15)
         ekran.printCenter("VINVIN | KOSTUM SEC", 3, 5)
@@ -564,7 +715,15 @@ scene.createRenderable(110, function (ekran: Image) {
     }
     if (bitti) return
     let simdi = game.runtime()
-    let kalan = korunSonu - simdi
+    let kalan = sonTur ? 0 : korunSonu - simdi
+    if (kalan > 0) ekran.fill(15)
+    let satir = 109
+    for (let i = 0; i < 4; i++) {
+        if (hayaletHedefi[i] < 0) continue
+        ekran.fillRect(0, satir, 160, 10, 15)
+        ekran.print("P" + (i + 1) + " <> P" + (hayaletHedefi[i] + 1) + "  A: iyilestir", 1, satir + 1, 9)
+        satir -= 10
+    }
     if (kalan <= 0) {
         let bekleme = korlestirmeHazirZamani - simdi
         if (bekleme > 0) {
@@ -573,9 +732,17 @@ scene.createRenderable(110, function (ekran: Image) {
         }
         return
     }
-    ekran.fill(15)
     ekran.fillRect(0, 0, 160, 12, 15)
     ekran.print("EBE P" + (ebe + 1) + " | " + Math.ceil(kalan / 1000) + " sn", 2, 2, 1)
-    if (hareket) okCiz(ekran, Math.max(11, Math.min(148, beden[ebe].x)), Math.max(24, Math.min(108, beden[ebe].y)))
+    let e = beden[ebe]
+    let enYakin = -1, enKisa = 100000
+    for (let i = 0; i < 4; i++) {
+        if (!canli[i] || i == ebe) continue
+        let s = beden[i]
+        let dx = s.x - e.x, dy = s.y - e.y
+        let kare = dx * dx + dy * dy
+        if (kare < enKisa) { enKisa = kare; enYakin = i }
+    }
+    if (hareket && enYakin >= 0) kirmiziEbeOkunuCiz(ekran, e, beden[enYakin])
 })
 
